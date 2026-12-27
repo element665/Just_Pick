@@ -1,0 +1,13 @@
+services:
+  justpick:
+    build: .
+    ports:
+      - "3344:5000"
+    environment:
+      JUSTPICK_CONFIG_DIR: /data
+    volumes:
+      - justpick-data:/data
+    restart: unless-stopped
+
+volumes:
+  justpick-data:

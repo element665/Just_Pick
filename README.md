@@ -1,143 +1,21 @@
-# Just Pick 🎬🎰
+# Just Pick v2
 
-**Just Pick** is a Flask-based web app that takes the agony out of choosing a movie. Using a slot machine interface, it randomly surfaces films from your personal media library across three slots. Lock in a title you're interested in and keep spinning the others — narrowing your entire library down to just three contenders.
+A Flask slot machine for choosing movies and shows from Jellyfin. Lock favorites and spin the remaining slots; details and artwork come from Jellyfin.
 
----
+Version 2 uses Jellyfin in place of the manually maintained movie list and OMDb. The original text-file version is preserved at [v1.0.0](https://github.com/element665/Just_Pick/tree/v1.0.0). Existing v1 deployments must configure their Jellyfin connection when moving to v2.
 
-## Features
+## Docker
 
-- Slot machine UI with 3 independent movie slots
-- Lock individual slots while continuing to spin the others
-- Fetches movie details and poster art via the OMDB API
-- Designed to work with your own personal media library
-- Deployable via Docker with a simple volume mount for your movie list
+Run `docker compose up -d --build`, then open `http://localhost:3344` (or your server's address on port 3344). Open **Settings**, enter your Jellyfin server URL and API key, select **Load Users**, choose an account, then select **Test & Save**. Create a key in Jellyfin's Dashboard under API Keys. Use an address the container can reach: `localhost` inside the container refers to the container itself.
 
----
+To use the published multi-architecture image instead of building locally, replace `build: .` in `compose.yaml` with `image: element665/justpick:jellyfin`, then run `docker compose up -d`. The existing `latest` tag remains on the original release.
 
-## Prerequisites
+Settings are stored in the `justpick-data` Docker volume and survive container recreation. The API key is stored in plaintext in that volume, with restrictive file permissions; protect access to the volume and backups. Settings are available to anyone who can reach Just Pick, so keep the app on a trusted network or protect it with an authenticated reverse proxy. Use HTTPS on untrusted networks. The key field is never displayed again; leave it blank to keep the current key.
 
-- A free OMDB API key — register at [omdbapi.com](https://www.omdbapi.com/apikey.aspx)
-- [Docker](https://docs.docker.com/get-docker/) installed on your machine
-- A plain text file containing your movie list (one title per line)
+## Local Python
 
----
+Install with `python -m pip install -r requirements.txt` and run `python just_pick.py`. Open `http://localhost:5000` and configure Settings. Configuration is saved in `./data`; set `JUSTPICK_CONFIG_DIR` to change that location. Existing `JELLYFIN_URL`, `JELLYFIN_API_KEY`, and `JELLYFIN_USER_ID` environment variables are used until settings are saved. Saved settings then take precedence.
 
-## Generating Your Movie List
+The library is cached for 30 minutes by default; set `LIBRARY_CACHE_SECONDS` to change this or use Refresh Library. Refresh errors retain the last successful cache. Restarting clears the cache. Set a stable `SECRET_KEY` environment variable to keep browser sessions valid across restarts; otherwise a temporary key is generated.
 
-Just Pick reads from a plain `.txt` file with one movie title per line. If your media library is stored in a local folder, you can generate this file easily from the terminal.
-
-**Mac / Linux:**
-```bash
-ls /path/to/your/movies > movie_list.txt
-```
-
-**Windows (Command Prompt):**
-```cmd
-dir /b "C:\path\to\your\movies" > movie_list.txt
-```
-
-**Windows (PowerShell):**
-```powershell
-Get-ChildItem "C:\path\to\your\movies" -Name > movie_list.txt
-```
-
-You may want to clean up the file afterward to remove file extensions or anything that isn't a movie title. Any plain text editor works fine for this.
-
----
-
-## Environment Variables
-
-Just Pick requires a `.env` file to pass your OMDB API key to the container. Create a file named `.env` in the same directory you plan to run the container from, with the following content:
-
-```
-OMDB_API_KEY=your_api_key_here
-```
-
-No quotes around the value, no spaces around the `=`.
-
----
-
-## Installation & Setup
-
-### Pull the Docker image
-
-```bash
-docker pull element665/justpick:latest
-```
-
-The image is published as a multi-architecture build and supports both **amd64** (standard desktops, laptops, and cloud servers) and **arm64** (Apple Silicon, Raspberry Pi). Docker will automatically pull the correct version for your machine.
-
-### Create your docker-compose.yml
-
-Create a `docker-compose.yml` file in your working directory:
-
-```yaml
-services:
-  justpick:
-    image: element665/justpick:latest
-    container_name: justpick
-    ports:
-      - 3344:5000
-    volumes:
-      - /path/to/your/movie_list.txt:/movie-slot/movie_list.txt:ro
-    env_file:
-      - .env
-```
-
-Replace `/path/to/your/movie_list.txt` with the actual path to your movie list file on your host machine.
-
-### Start the app
-
-```bash
-docker compose up -d
-```
-
-Then open your browser and navigate to:
-
-```
-http://localhost:3344
-```
-
-### Stop the app
-
-```bash
-docker compose down
-```
-
----
-
-## Usage
-
-1. Open the app in your browser
-2. Click **Spin** to randomly populate all three slots with movies from your library
-3. If a movie in a slot catches your eye, click the **Lock** button on that slot to hold it in place
-4. Keep spinning the remaining unlocked slots until you've narrowed down to your pick
-5. Click a movie title or poster to view more details pulled from OMDB
-
----
-
-## Project Structure
-
-```
-Just_Pick/
-├── flask_app.py          # Main Flask application
-├── requirements.txt      # Python dependencies
-├── templates/            # HTML templates
-├── movie_list.txt        # Sample movie list (replace with your own)
-├── Dockerfile
-└── docker-compose.yml
-```
-
----
-
-## Notes
-
-- The included `movie_list.txt` is a sample placeholder. For the best experience, supply your own list via the Docker volume mount as shown above.
-- The OMDB free tier allows up to 1,000 requests per day. For typical personal use this is more than sufficient.
-- The app binds to port `5000` inside the container. The compose file above maps this to port `3344` on your host — feel free to change the host port to whatever suits your setup.
-
----
-
-## License
-
-This project is open source. Feel free to fork, modify, and make it your own.
+Each browser has its own slots and locks. Movies chooses films. Shows chooses whole series, or individual episodes when Episodes Included is checked. Chaos chooses uniformly among individual movies and episodes (including specials). A series with many episodes therefore has more chances to appear in episode selections. Other video types, such as home videos and music videos, are not included. The app displays choices; it does not start playback.
